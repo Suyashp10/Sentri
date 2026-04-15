@@ -1,0 +1,956 @@
+<!DOCTYPE html>
+<html lang="en" data-theme="dark">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Sentri — Code Vulnerability Analyzer</title>
+<meta name="description" content="Sentri: Multi-engine security scanner. Detect vulnerabilities, secrets, and outdated dependencies locally.">
+<link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 64 64'%3E%3Crect width='64' height='64' rx='12' fill='%230a0d12'/%3E%3Ccircle cx='32' cy='32' r='18' fill='none' stroke='%2300d4aa' stroke-width='2.5' opacity='0.35'/%3E%3Ccircle cx='32' cy='32' r='11' fill='none' stroke='%2300d4aa' stroke-width='2' opacity='0.6'/%3E%3Ccircle cx='32' cy='32' r='5' fill='%2300d4aa'/%3E%3Cline x1='32' y1='10' x2='32' y2='17' stroke='%2300d4aa' stroke-width='2' stroke-linecap='round' opacity='0.7'/%3E%3Cline x1='32' y1='47' x2='32' y2='54' stroke='%2300d4aa' stroke-width='2' stroke-linecap='round' opacity='0.7'/%3E%3Cline x1='10' y1='32' x2='17' y2='32' stroke='%2300d4aa' stroke-width='2' stroke-linecap='round' opacity='0.7'/%3E%3Cline x1='47' y1='32' x2='54' y2='32' stroke='%2300d4aa' stroke-width='2' stroke-linecap='round' opacity='0.7'/%3E%3C/svg%3E">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@400;500;700&family=Space+Grotesk:wght@300;400;500;600&display=swap" rel="stylesheet">
+<style>
+
+:root {
+  --mono: 'JetBrains Mono', monospace;
+  --sans: 'Space Grotesk', sans-serif;
+}
+[data-theme="dark"] {
+  --bg: #0a0d12; --bg2: #0f1318; --bg3: #141920;
+  --border: #1e2530; --border2: #2a3545;
+  --text: #c8d4e0; --muted: #5a6a7a;
+  --accent: #00d4aa; --accent2: #0099ff;
+  --high: #ff4d6a; --medium: #ffaa00; --low: #4db8ff; --info: #7c8fa0;
+  --card-hover: rgba(255,255,255,0.02);
+  --grid-color: rgba(0,212,170,0.03);
+  --shadow: rgba(0,0,0,0.4);
+}
+[data-theme="light"] {
+  --bg: #f0f4f8; --bg2: #ffffff; --bg3: #e8edf3;
+  --border: #d1dae5; --border2: #b8c5d4;
+  --text: #1a2535; --muted: #6b7d90;
+  --accent: #00a886; --accent2: #0077cc;
+  --high: #e0304c; --medium: #cc8800; --low: #1a88cc; --info: #6b7d90;
+  --card-hover: rgba(0,0,0,0.02);
+  --grid-color: rgba(0,168,134,0.04);
+  --shadow: rgba(0,0,0,0.12);
+}
+
+/* ── Reset & Base ─────────────────────────────────────────────────────────── */
+*, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+body {
+  background: var(--bg); color: var(--text);
+  font-family: var(--sans); min-height: 100vh; overflow-x: hidden;
+  transition: background .25s, color .25s;
+}
+body::before {
+  content: ''; position: fixed; inset: 0;
+  background-image:
+    linear-gradient(var(--grid-color) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid-color) 1px, transparent 1px);
+  background-size: 40px 40px;
+  pointer-events: none; z-index: 0;
+}
+.container { max-width: 1140px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
+
+/* ── Header ───────────────────────────────────────────────────────────────── */
+header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
+.header-inner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
+.logo { display: flex; align-items: center; gap: 12px; }
+.logo-icon {
+  width: 38px; height: 38px; background: transparent;
+  border: 1.5px solid rgba(0,212,170,.4); border-radius: 10px;
+  display: flex; align-items: center; justify-content: center;
+  box-shadow: 0 0 14px rgba(0,212,170,.15), inset 0 0 10px rgba(0,212,170,.05);
+}
+.logo-icon svg { width: 24px; height: 24px; }
+.logo-text { font-family: var(--mono); font-size: 19px; font-weight: 700; color: var(--text); letter-spacing: 1px; text-transform: uppercase; }
+.logo-text span { color: var(--accent); }
+
+.tool-status { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+.tool-pill {
+  font-family: var(--mono); font-size: 10px;
+  padding: 3px 8px; border-radius: 20px;
+  border: 1px solid var(--border2); color: var(--muted); background: var(--bg2);
+  display: flex; align-items: center; gap: 5px;
+  transition: all .2s;
+}
+.tool-pill .dot { width: 6px; height: 6px; border-radius: 50%; background: var(--muted); }
+.tool-pill.ok .dot { background: var(--accent); }
+.tool-pill.ok { border-color: rgba(0,212,170,.3); color: var(--accent); }
+.tool-pill.err .dot { background: var(--high); }
+.tool-pill.err { border-color: rgba(255,77,106,.3); color: var(--high); }
+
+.header-right { margin-left: auto; display: flex; align-items: center; gap: 10px; }
+.header-tag { font-family: var(--mono); font-size: 11px; color: var(--muted); border: 1px solid var(--border2); padding: 4px 10px; border-radius: 4px; }
+.theme-toggle {
+  width: 32px; height: 32px; border-radius: 6px;
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--muted); cursor: pointer; font-size: 15px;
+  display: flex; align-items: center; justify-content: center;
+  transition: all .15s;
+}
+.theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
+
+/* ── Tab Nav ──────────────────────────────────────────────────────────────── */
+.tab-nav { display: flex; gap: 0; margin: 28px 0 0; border-bottom: 1px solid var(--border); }
+.tab-btn {
+  font-family: var(--mono); font-size: 12px; font-weight: 500;
+  padding: 10px 20px; border: none; background: transparent;
+  color: var(--muted); cursor: pointer;
+  border-bottom: 2px solid transparent; margin-bottom: -1px;
+  transition: all .15s;
+}
+.tab-btn:hover { color: var(--text); }
+.tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
+
+/* ── Tab Panes ────────────────────────────────────────────────────────────── */
+.tab-pane { display: none; }
+.tab-pane.active { display: block; }
+
+/* ── Upload Section ───────────────────────────────────────────────────────── */
+.upload-section { padding: 48px 0 32px; }
+.upload-headline { font-size: 36px; font-weight: 300; color: var(--text); line-height: 1.2; margin-bottom: 10px; letter-spacing: -1px; }
+.upload-headline em { font-style: normal; color: var(--accent); font-weight: 600; }
+.upload-sub { font-size: 15px; color: var(--muted); margin-bottom: 32px; }
+.dropzone {
+  border: 1px dashed var(--border2); border-radius: 12px;
+  padding: 48px 32px; text-align: center; cursor: pointer;
+  transition: border-color .2s, background .2s; background: var(--bg2);
+  position: relative;
+}
+.dropzone:hover, .dropzone.dragover { border-color: var(--accent); background: rgba(0,212,170,.04); }
+.dropzone input[type=file] { position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%; }
+.drop-icon { font-size: 34px; margin-bottom: 10px; opacity: .5; }
+.drop-label { font-size: 15px; color: var(--text); margin-bottom: 6px; }
+.drop-label strong { color: var(--accent); }
+.drop-sub { font-size: 12px; color: var(--muted); font-family: var(--mono); }
+
+.scan-options { display: flex; align-items: center; gap: 16px; margin-top: 16px; flex-wrap: wrap; }
+.scan-btn {
+  display: inline-flex; align-items: center; gap: 8px;
+  background: var(--accent); color: #000;
+  font-family: var(--mono); font-size: 13px; font-weight: 700;
+  padding: 11px 26px; border-radius: 6px; border: none; cursor: pointer;
+  transition: transform .15s, box-shadow .15s; letter-spacing: .5px;
+}
+.scan-btn:hover { transform: translateY(-1px); box-shadow: 0 4px 20px rgba(0,212,170,.3); }
+.scan-btn:disabled { opacity: .4; cursor: not-allowed; transform: none; box-shadow: none; }
+.threshold-wrap { display: flex; align-items: center; gap: 8px; }
+.threshold-wrap label { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.threshold-wrap input {
+  width: 52px; background: var(--bg3); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 12px;
+  padding: 5px 8px; border-radius: 4px; outline: none;
+}
+.threshold-wrap input:focus { border-color: var(--accent); }
+
+/* ── URL Section ──────────────────────────────────────────────────────────── */
+.url-section { padding: 48px 0 32px; }
+.url-input-wrap { display: flex; gap: 10px; margin-bottom: 14px; }
+.url-input {
+  flex: 1; background: var(--bg2); border: 1px solid var(--border2);
+  color: var(--text); font-family: var(--mono); font-size: 13px;
+  padding: 12px 16px; border-radius: 8px; outline: none;
+  transition: border-color .2s;
+}
+.url-input:focus { border-color: var(--accent); }
+.url-input::placeholder { color: var(--muted); }
+.url-note { font-size: 12px; color: var(--muted); font-family: var(--mono); line-height: 1.6; }
+.url-note span { color: var(--accent); }
+
+/* ── History Section ──────────────────────────────────────────────────────── */
+.history-section { padding: 32px 0 40px; }
+.history-empty { text-align: center; padding: 60px; color: var(--muted); font-family: var(--mono); font-size: 13px; }
+.history-table { width: 100%; border-collapse: collapse; }
+.history-table th {
+  font-family: var(--mono); font-size: 10px; text-transform: uppercase;
+  letter-spacing: .05em; color: var(--muted); text-align: left;
+  padding: 8px 12px; border-bottom: 1px solid var(--border);
+}
+.history-table td {
+  padding: 12px; border-bottom: 1px solid var(--border);
+  font-size: 13px; vertical-align: middle;
+}
+.history-table tr:last-child td { border-bottom: none; }
+.history-table tr:hover td { background: var(--card-hover); }
+.history-filename { font-family: var(--mono); font-size: 12px; color: var(--text); }
+.history-source { font-family: var(--mono); font-size: 10px; color: var(--muted); border: 1px solid var(--border2); padding: 2px 7px; border-radius: 3px; }
+.history-time { font-family: var(--mono); font-size: 11px; color: var(--muted); }
+.sev-mini { font-family: var(--mono); font-size: 12px; font-weight: 700; }
+.sev-mini.h { color: var(--high); }
+.sev-mini.m { color: var(--medium); }
+.sev-mini.l { color: var(--low); }
+.history-actions { display: flex; gap: 6px; }
+.hist-btn {
+  font-family: var(--mono); font-size: 10px; padding: 4px 10px;
+  border-radius: 4px; border: 1px solid var(--border2); background: transparent;
+  color: var(--muted); cursor: pointer; transition: all .15s; text-decoration: none; display: inline-block;
+}
+.hist-btn:hover { border-color: var(--accent); color: var(--accent); }
+.hist-btn.del:hover { border-color: var(--high); color: var(--high); }
+.risk-pill {
+  font-family: var(--mono); font-size: 11px; font-weight: 700;
+  padding: 2px 8px; border-radius: 10px; background: var(--bg3);
+  display: inline-block;
+}
+
+/* ── Scanner Progress ─────────────────────────────────────────────────────── */
+.scanner-status {
+  display: none; background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 12px; padding: 28px 32px; margin-top: 20px; font-family: var(--mono);
+}
+.scanner-status.active { display: block; }
+.scan-line { font-size: 12px; color: var(--muted); margin-bottom: 6px; }
+.scan-line.active { color: var(--accent); }
+.scan-line::before { content: '> '; color: var(--accent); }
+.progress-bar-wrap { height: 2px; background: var(--border); border-radius: 2px; margin-top: 14px; overflow: hidden; }
+.progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s ease; width: 0%; }
+
+/* ── Threshold Banner ─────────────────────────────────────────────────────── */
+.threshold-banner {
+  display: none; background: rgba(255,77,106,.08); border: 1px solid rgba(255,77,106,.3);
+  border-radius: 8px; padding: 12px 18px; margin-bottom: 20px;
+  font-family: var(--mono); font-size: 12px; color: var(--high);
+}
+.threshold-banner.show { display: block; }
+
+/* ── Results Section ──────────────────────────────────────────────────────── */
+#results { display: none; padding-bottom: 80px; }
+#results.show { display: block; }
+
+/* Summary cards */
+.summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
+.summary-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
+.summary-card .label { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
+.summary-card .value { font-size: 26px; font-weight: 600; color: var(--text); font-family: var(--mono); }
+.summary-card.high .value { color: var(--high); }
+.summary-card.medium .value { color: var(--medium); }
+.summary-card.low .value { color: var(--low); }
+
+/* Risk bar */
+.risk-section { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin-bottom: 24px; }
+.risk-label { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .05em; }
+.risk-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
+.risk-fill { height: 100%; border-radius: 3px; transition: width 1s ease; background: linear-gradient(90deg, #4db8ff, #ffaa00, #ff4d6a); }
+.risk-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; font-family: var(--mono); color: var(--muted); }
+
+/* OWASP breakdown */
+.owasp-section { margin-bottom: 28px; }
+.section-title { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px; }
+.owasp-bars { display: flex; flex-direction: column; gap: 7px; }
+.owasp-row { display: flex; align-items: center; gap: 12px; }
+.owasp-name { font-size: 12px; color: var(--text); width: 300px; flex-shrink: 0; font-family: var(--mono); }
+.owasp-track { flex: 1; height: 4px; background: var(--border); border-radius: 2px; overflow: hidden; }
+.owasp-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .8s ease; }
+.owasp-count { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 24px; text-align: right; }
+
+/* Results layout: file tree + findings */
+.results-layout { display: flex; gap: 20px; align-items: flex-start; }
+.file-tree-panel {
+  width: 230px; flex-shrink: 0;
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 10px; overflow: hidden; position: sticky; top: 20px;
+}
+.file-tree-header { padding: 11px 14px; border-bottom: 1px solid var(--border); font-family: var(--mono); font-size: 10px; text-transform: uppercase; letter-spacing: .08em; color: var(--muted); }
+.file-tree-list { max-height: 600px; overflow-y: auto; }
+.file-tree-item {
+  display: flex; align-items: center; gap: 8px;
+  padding: 8px 14px; cursor: pointer; font-family: var(--mono); font-size: 11px;
+  color: var(--muted); border-bottom: 1px solid var(--border); transition: background .1s;
+}
+.file-tree-item:last-child { border-bottom: none; }
+.file-tree-item:hover { background: var(--card-hover); color: var(--text); }
+.file-tree-item.active { background: rgba(0,212,170,.06); color: var(--accent); }
+.file-tree-name { flex: 1; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.file-tree-badge { font-size: 10px; font-weight: 700; padding: 1px 5px; border-radius: 3px; flex-shrink: 0; }
+.file-tree-badge.high { background: rgba(255,77,106,.15); color: var(--high); }
+.file-tree-badge.medium { background: rgba(255,170,0,.15); color: var(--medium); }
+.file-tree-badge.low { background: rgba(77,184,255,.15); color: var(--low); }
+.file-tree-badge.info { background: rgba(124,143,160,.15); color: var(--info); }
+
+.findings-area { flex: 1; min-width: 0; }
+
+/* Filter bar */
+.filters { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
+.filter-btn {
+  font-family: var(--mono); font-size: 11px; font-weight: 500;
+  padding: 5px 12px; border-radius: 4px; border: 1px solid var(--border2);
+  background: transparent; color: var(--muted); cursor: pointer; transition: all .15s;
+}
+.filter-btn:hover { color: var(--text); }
+.filter-btn.active { background: var(--accent); color: #000; border-color: var(--accent); }
+.filter-btn.high.active { background: var(--high); border-color: var(--high); color: #fff; }
+.filter-btn.medium.active { background: var(--medium); border-color: var(--medium); color: #000; }
+.filter-btn.low.active { background: var(--low); border-color: var(--low); color: #000; }
+.export-btns { margin-left: auto; display: flex; gap: 6px; }
+.export-btn {
+  font-family: var(--mono); font-size: 11px; padding: 5px 12px; border-radius: 4px;
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--muted); cursor: pointer; transition: all .15s;
+  text-decoration: none; display: inline-block;
+}
+.export-btn:hover { border-color: var(--accent); color: var(--accent); }
+
+/* Findings list */
+.findings-list { display: flex; flex-direction: column; gap: 6px; }
+.finding {
+  background: var(--bg2); border: 1px solid var(--border);
+  border-radius: 8px; overflow: hidden; transition: border-color .15s;
+}
+.finding:hover { border-color: var(--border2); }
+.finding.high   { border-left: 3px solid var(--high); }
+.finding.medium { border-left: 3px solid var(--medium); }
+.finding.low    { border-left: 3px solid var(--low); }
+.finding.info   { border-left: 3px solid var(--info); }
+.finding.suppressed { opacity: .45; }
+.finding-header {
+  display: flex; align-items: center; gap: 10px;
+  padding: 12px 14px; cursor: pointer; user-select: none;
+}
+.sev-badge {
+  font-family: var(--mono); font-size: 10px; font-weight: 700;
+  padding: 2px 6px; border-radius: 3px; flex-shrink: 0;
+  text-transform: uppercase; letter-spacing: .05em;
+}
+.sev-badge.high   { background: rgba(255,77,106,.15);  color: var(--high); }
+.sev-badge.medium { background: rgba(255,170,0,.15);   color: var(--medium); }
+.sev-badge.low    { background: rgba(77,184,255,.15);  color: var(--low); }
+.sev-badge.info   { background: rgba(124,143,160,.15); color: var(--info); }
+.tool-tag {
+  font-family: var(--mono); font-size: 10px; padding: 1px 6px; border-radius: 3px;
+  border: 1px solid var(--border2); color: var(--muted); flex-shrink: 0;
+}
+.tool-tag.bandit  { color: #f59e0b; border-color: rgba(245,158,11,.3); }
+.tool-tag.semgrep { color: #a78bfa; border-color: rgba(167,139,250,.3); }
+.tool-tag.secrets { color: var(--high); border-color: rgba(255,77,106,.3); }
+.tool-tag.sca     { color: #fb923c; border-color: rgba(251,146,60,.3); }
+.finding-title { font-size: 13px; color: var(--text); flex: 1; min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.finding-title .test-id { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-right: 6px; }
+.finding-file { font-family: var(--mono); font-size: 11px; color: var(--muted); flex-shrink: 0; }
+.finding-file span { color: var(--accent2); }
+.chevron { color: var(--muted); font-size: 10px; transition: transform .2s; flex-shrink: 0; }
+.finding.open .chevron { transform: rotate(90deg); }
+.finding-body { display: none; padding: 0 14px 14px; border-top: 1px solid var(--border); }
+.finding.open .finding-body { display: block; }
+.finding-desc { font-size: 13px; color: var(--text); margin: 12px 0 8px; line-height: 1.6; }
+.finding-owasp { display: inline-block; font-family: var(--mono); font-size: 10px; color: var(--accent); background: rgba(0,212,170,.08); padding: 3px 8px; border-radius: 3px; margin-bottom: 10px; }
+.code-block {
+  background: var(--bg); border: 1px solid var(--border); border-radius: 6px;
+  padding: 10px 13px; font-family: var(--mono); font-size: 12px; color: #e8c282;
+  overflow-x: auto; white-space: pre;
+}
+.code-label { font-family: var(--mono); font-size: 10px; color: var(--muted); margin-bottom: 5px; text-transform: uppercase; letter-spacing: .05em; }
+.more-info { margin-top: 8px; font-size: 12px; }
+.more-info a { color: var(--accent2); text-decoration: none; }
+.more-info a:hover { text-decoration: underline; }
+.finding-meta-row { display: flex; align-items: center; justify-content: space-between; margin-top: 10px; }
+.finding-conf { font-size: 11px; color: var(--muted); font-family: var(--mono); }
+.suppress-btn {
+  font-family: var(--mono); font-size: 10px; padding: 3px 10px; border-radius: 4px;
+  border: 1px solid var(--border2); background: transparent;
+  color: var(--muted); cursor: pointer; transition: all .15s;
+}
+.suppress-btn:hover { border-color: var(--medium); color: var(--medium); }
+.finding.suppressed .suppress-btn { color: var(--accent); border-color: rgba(0,212,170,.4); }
+
+/* Empty state */
+.empty-state { text-align: center; padding: 52px 20px; color: var(--muted); }
+.empty-state .icon { font-size: 36px; margin-bottom: 10px; opacity: .4; }
+
+/* Responsive */
+@media (max-width: 900px) {
+  .results-layout { flex-direction: column; }
+  .file-tree-panel { width: 100%; position: static; }
+  .file-tree-list { max-height: 180px; }
+  .summary-grid { grid-template-columns: repeat(3, 1fr); }
+  .owasp-name { width: 180px; }
+}
+@media (max-width: 600px) {
+  .summary-grid { grid-template-columns: repeat(2, 1fr); }
+  .upload-headline { font-size: 26px; }
+  .header-inner { gap: 8px; }
+  .tool-status { display: none; }
+}
+</style>
+</head>
+<body>
+<div class="container">
+
+  <!-- ── Header ── -->
+  <header>
+    <div class="header-inner">
+      <div class="logo">
+        <div class="logo-icon">
+          <svg viewBox="0 0 24 24" fill="none" xmlns="http://www.w3.org/2000/svg">
+            <circle cx="12" cy="12" r="9" stroke="#00d4aa" stroke-width="1.2" stroke-opacity=".35"/>
+            <circle cx="12" cy="12" r="5.5" stroke="#00d4aa" stroke-width="1.4" stroke-opacity=".65"/>
+            <circle cx="12" cy="12" r="2.2" fill="#00d4aa"/>
+            <line x1="12" y1="1.5" x2="12" y2="4" stroke="#00d4aa" stroke-width="1.4" stroke-linecap="round" stroke-opacity=".7"/>
+            <line x1="12" y1="20" x2="12" y2="22.5" stroke="#00d4aa" stroke-width="1.4" stroke-linecap="round" stroke-opacity=".7"/>
+            <line x1="1.5" y1="12" x2="4" y2="12" stroke="#00d4aa" stroke-width="1.4" stroke-linecap="round" stroke-opacity=".7"/>
+            <line x1="20" y1="12" x2="22.5" y2="12" stroke="#00d4aa" stroke-width="1.4" stroke-linecap="round" stroke-opacity=".7"/>
+          </svg>
+        </div>
+        <span class="logo-text">Sentr<span>i</span></span>
+      </div>
+      <div class="tool-status" id="toolStatus">
+        <div class="tool-pill" id="pill-bandit"><div class="dot"></div>bandit</div>
+        <div class="tool-pill" id="pill-semgrep"><div class="dot"></div>semgrep</div>
+        <div class="tool-pill ok" id="pill-secrets"><div class="dot"></div>secrets</div>
+        <div class="tool-pill" id="pill-git"><div class="dot"></div>git</div>
+      </div>
+      <div class="header-right">
+        <span class="header-tag">v1.1 · 4 engines</span>
+        <button class="theme-toggle" id="themeToggle" title="Toggle theme" onclick="toggleTheme()">🌙</button>
+      </div>
+    </div>
+  </header>
+
+  <!-- ── Tab Nav ── -->
+  <nav class="tab-nav">
+    <button class="tab-btn active" id="tab-btn-upload" onclick="switchTab('upload')">⬆ Upload File</button>
+    <button class="tab-btn" id="tab-btn-url" onclick="switchTab('url')">⛓ Scan URL</button>
+    <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">🕓 History</button>
+  </nav>
+
+  <!-- ── Tab: Upload ── -->
+  <div id="tab-upload" class="tab-pane active">
+    <section class="upload-section">
+      <h1 class="upload-headline">Find vulnerabilities<br>before attackers <em>do.</em></h1>
+      <p class="upload-sub">Upload your codebase as a ZIP or drop individual files. Supports Python, JS, TS, Java, Go, PHP, Ruby, C/C++.</p>
+      <div class="dropzone" id="dropzone">
+        <input type="file" id="fileInput" accept=".zip,.py,.js,.ts,.java,.go,.php,.rb,.c,.cpp,.cs">
+        <div class="drop-icon">⬆</div>
+        <p class="drop-label"><strong>Drop your codebase here</strong> or click to browse</p>
+        <p class="drop-sub" id="fileNameDisplay">.zip recommended for full project scans</p>
+      </div>
+      <div class="scan-options">
+        <button class="scan-btn" id="scanBtn" disabled onclick="startFileScan()">
+          <span>▶</span> RUN SCAN
+        </button>
+        <div class="threshold-wrap">
+          <label for="threshold">Alert if HIGH ></label>
+          <input type="number" id="threshold" value="5" min="0" max="100">
+        </div>
+      </div>
+      <div class="scanner-status" id="scannerStatus">
+        <div class="scan-line" id="sl1">Extracting files...</div>
+        <div class="scan-line" id="sl2">Running bandit (Python security linter)...</div>
+        <div class="scan-line" id="sl3">Running semgrep (multi-language)...</div>
+        <div class="scan-line" id="sl4">Scanning for hardcoded secrets...</div>
+        <div class="scan-line" id="sl5">Checking dependencies (OSV.dev)...</div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="progressBar"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Tab: Scan URL ── -->
+  <div id="tab-url" class="tab-pane">
+    <section class="url-section">
+      <h1 class="upload-headline">Scan from <em>GitHub</em> or GitLab</h1>
+      <p class="upload-sub">Paste a public repository URL — Sentri will clone and scan it automatically.</p>
+      <div class="url-input-wrap">
+        <input type="url" class="url-input" id="repoUrlInput"
+          placeholder="https://github.com/owner/repository"
+          oninput="onUrlInput()">
+        <button class="scan-btn" id="urlScanBtn" disabled onclick="startUrlScan()">
+          <span>▶</span> RUN SCAN
+        </button>
+      </div>
+      <p class="url-note" id="gitStatusNote">
+        Checking git availability…
+      </p>
+      <div class="scanner-status" id="urlScannerStatus">
+        <div class="scan-line" id="usl1">Cloning repository (shallow)...</div>
+        <div class="scan-line" id="usl2">Running bandit...</div>
+        <div class="scan-line" id="usl3">Running semgrep...</div>
+        <div class="scan-line" id="usl4">Scanning for hardcoded secrets...</div>
+        <div class="scan-line" id="usl5">Checking dependencies (OSV.dev)...</div>
+        <div class="progress-bar-wrap"><div class="progress-bar" id="urlProgressBar"></div></div>
+      </div>
+    </section>
+  </div>
+
+  <!-- ── Tab: History ── -->
+  <div id="tab-history" class="tab-pane">
+    <section class="history-section">
+      <div id="historyContainer"><div class="history-empty">Loading history…</div></div>
+    </section>
+  </div>
+
+  <!-- ── Results (shared, always below tabs) ── -->
+  <section id="results">
+    <div class="threshold-banner" id="thresholdBanner"></div>
+    <div class="summary-grid" id="summaryGrid"></div>
+    <div class="risk-section">
+      <div class="risk-label">Overall Risk Score</div>
+      <div class="risk-track"><div class="risk-fill" id="riskFill" style="width:0%"></div></div>
+      <div class="risk-meta">
+        <span>Low</span>
+        <span id="riskScore">0 / 100</span>
+        <span>Critical</span>
+      </div>
+    </div>
+    <div class="owasp-section">
+      <div class="section-title">OWASP Top 10 Breakdown</div>
+      <div class="owasp-bars" id="owaspBars"></div>
+    </div>
+    <div class="results-layout">
+      <div class="file-tree-panel">
+        <div class="file-tree-header">Files</div>
+        <div class="file-tree-list" id="fileTreeList"></div>
+      </div>
+      <div class="findings-area">
+        <div class="filters" id="filterBar"></div>
+        <div class="findings-list" id="findingsList"></div>
+      </div>
+    </div>
+  </section>
+
+</div>
+
+<script>
+// ── State ─────────────────────────────────────────────────────────────────────
+let currentFile = null;
+let currentScanId = null;
+let allFindings = [];
+let activeFileFilter = null;
+let historyLoaded = false;
+let toolsAvailable = {};
+
+// ── Init ──────────────────────────────────────────────────────────────────────
+(function init() {
+  // Theme
+  const saved = localStorage.getItem('sentri-theme') || 'dark';
+  setTheme(saved);
+
+  // Tool status
+  fetch('/tools/status')
+    .then(r => r.json())
+    .then(data => {
+      toolsAvailable = data;
+      ['bandit', 'semgrep', 'git', 'secrets'].forEach(t => {
+        const pill = document.getElementById('pill-' + t);
+        if (!pill) return;
+        pill.classList.toggle('ok', !!data[t]);
+        pill.classList.toggle('err', !data[t]);
+      });
+      updateGitNote(data.git);
+    })
+    .catch(() => updateGitNote(false));
+})();
+
+function updateGitNote(gitOk) {
+  const note = document.getElementById('gitStatusNote');
+  if (gitOk) {
+    note.innerHTML = '<span>git ✓</span> — Supports GitHub & GitLab public repositories. Shallow clone (depth=1) is used.';
+  } else {
+    note.innerHTML = '⚠ <span style="color:var(--high)">git is not installed or not in PATH.</span> Install git to use URL scanning.';
+  }
+}
+
+// ── Theme ─────────────────────────────────────────────────────────────────────
+function toggleTheme() {
+  const current = document.documentElement.getAttribute('data-theme');
+  setTheme(current === 'dark' ? 'light' : 'dark');
+}
+function setTheme(t) {
+  document.documentElement.setAttribute('data-theme', t);
+  document.getElementById('themeToggle').textContent = t === 'dark' ? '🌙' : '☀️';
+  localStorage.setItem('sentri-theme', t);
+}
+
+// ── Tabs ──────────────────────────────────────────────────────────────────────
+function switchTab(name) {
+  document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
+  document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
+  document.getElementById('tab-' + name).classList.add('active');
+  document.getElementById('tab-btn-' + name).classList.add('active');
+  if (name === 'history' && !historyLoaded) loadHistory();
+}
+
+// ── File Upload ───────────────────────────────────────────────────────────────
+const fileInput = document.getElementById('fileInput');
+const dropzone  = document.getElementById('dropzone');
+const scanBtn   = document.getElementById('scanBtn');
+
+fileInput.addEventListener('change', e => {
+  if (e.target.files[0]) selectFile(e.target.files[0]);
+});
+dropzone.addEventListener('dragover', e => { e.preventDefault(); dropzone.classList.add('dragover'); });
+dropzone.addEventListener('dragleave', () => dropzone.classList.remove('dragover'));
+dropzone.addEventListener('drop', e => {
+  e.preventDefault(); dropzone.classList.remove('dragover');
+  if (e.dataTransfer.files[0]) selectFile(e.dataTransfer.files[0]);
+});
+function selectFile(f) {
+  currentFile = f;
+  document.getElementById('fileNameDisplay').textContent =
+    `${f.name}  (${(f.size / 1024 / 1024).toFixed(2)} MB)`;
+  scanBtn.disabled = false;
+}
+
+// ── URL Input ─────────────────────────────────────────────────────────────────
+function onUrlInput() {
+  const val = document.getElementById('repoUrlInput').value.trim();
+  const ok  = /^https:\/\/(github\.com|gitlab\.com)\/[\w\-\.]+\/[\w\-\.]+/.test(val);
+  document.getElementById('urlScanBtn').disabled = !ok;
+}
+
+// ── Progress animation ────────────────────────────────────────────────────────
+function animateProgress(statusId, barId, lineIds) {
+  const status = document.getElementById(statusId);
+  const bar    = document.getElementById(barId);
+  status.classList.add('active');
+  bar.style.width = '0%';
+  let step = 0;
+  const tick = setInterval(() => {
+    if (step > 0) document.getElementById(lineIds[step - 1]).classList.remove('active');
+    if (step < lineIds.length) {
+      document.getElementById(lineIds[step]).classList.add('active');
+      bar.style.width = ((step + 1) / lineIds.length * 85) + '%';
+      step++;
+    }
+  }, 700);
+  return { tick, bar, status };
+}
+
+function finishProgress({ tick, bar, status }) {
+  clearInterval(tick);
+  bar.style.width = '100%';
+  setTimeout(() => status.classList.remove('active'), 400);
+}
+
+// ── Scan: File Upload ─────────────────────────────────────────────────────────
+async function startFileScan() {
+  if (!currentFile) return;
+  scanBtn.disabled = true;
+  document.getElementById('results').classList.remove('show');
+  const prog = animateProgress('scannerStatus', 'progressBar',
+    ['sl1','sl2','sl3','sl4','sl5']);
+  const form = new FormData();
+  form.append('file', currentFile);
+  try {
+    const res  = await fetch('/scan', { method: 'POST', body: form });
+    const data = await res.json();
+    finishProgress(prog);
+    setTimeout(() => {
+      if (data.error) { alert('Error: ' + data.error); scanBtn.disabled = false; return; }
+      renderResults(data);
+      scanBtn.disabled = false;
+    }, 450);
+  } catch {
+    finishProgress(prog);
+    alert('Network error. Is the server running?');
+    scanBtn.disabled = false;
+  }
+}
+
+// ── Scan: URL ─────────────────────────────────────────────────────────────────
+async function startUrlScan() {
+  const url = document.getElementById('repoUrlInput').value.trim();
+  if (!url) return;
+  const urlBtn = document.getElementById('urlScanBtn');
+  urlBtn.disabled = true;
+  document.getElementById('results').classList.remove('show');
+  const prog = animateProgress('urlScannerStatus', 'urlProgressBar',
+    ['usl1','usl2','usl3','usl4','usl5']);
+  try {
+    const res  = await fetch('/scan/url', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ url })
+    });
+    const data = await res.json();
+    finishProgress(prog);
+    setTimeout(() => {
+      if (data.error) { alert('Error: ' + data.error); urlBtn.disabled = false; return; }
+      renderResults(data);
+      urlBtn.disabled = false;
+    }, 450);
+  } catch {
+    finishProgress(prog);
+    alert('Network error. Is the server running?');
+    urlBtn.disabled = false;
+  }
+}
+
+// ── History ───────────────────────────────────────────────────────────────────
+async function loadHistory() {
+  historyLoaded = true;
+  const container = document.getElementById('historyContainer');
+  try {
+    const data = await fetch('/history').then(r => r.json());
+    if (!data.length) {
+      container.innerHTML = '<div class="history-empty">No scans yet. Run a scan to see history here.</div>';
+      return;
+    }
+    container.innerHTML = `
+      <table class="history-table">
+        <thead>
+          <tr>
+            <th>Date</th><th>File / Repo</th><th>Source</th>
+            <th>H</th><th>M</th><th>L</th><th>Risk</th><th>Actions</th>
+          </tr>
+        </thead>
+        <tbody id="historyBody"></tbody>
+      </table>`;
+    const tbody = document.getElementById('historyBody');
+    data.forEach(s => {
+      const sc = s.summary.severity_counts;
+      const risk = s.summary.risk_score;
+      const riskColor = risk >= 70 ? 'var(--high)' : risk >= 30 ? 'var(--medium)' : 'var(--low)';
+      const source = s.source === 'url' ? '⛓ url' : '⬆ file';
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td class="history-time">${s.timestamp}</td>
+        <td class="history-filename">${escHtml(s.filename)}</td>
+        <td><span class="history-source">${source}</span></td>
+        <td><span class="sev-mini h">${sc.HIGH}</span></td>
+        <td><span class="sev-mini m">${sc.MEDIUM}</span></td>
+        <td><span class="sev-mini l">${sc.LOW}</span></td>
+        <td><span class="risk-pill" style="color:${riskColor}">${risk}</span></td>
+        <td>
+          <div class="history-actions">
+            <button class="hist-btn" onclick="viewHistoryScan('${s.scan_id}')">View</button>
+            <a class="hist-btn" href="/report/${s.scan_id}/download">JSON</a>
+            <a class="hist-btn" href="/report/${s.scan_id}/html">HTML</a>
+            <button class="hist-btn del" onclick="deleteHistoryScan('${s.scan_id}', this)">✕</button>
+          </div>
+        </td>`;
+      tbody.appendChild(tr);
+    });
+  } catch {
+    container.innerHTML = '<div class="history-empty">Failed to load history.</div>';
+  }
+}
+
+async function viewHistoryScan(scanId) {
+  const data = await fetch(`/report/${scanId}`).then(r => r.json());
+  if (data.error) { alert(data.error); return; }
+  switchTab('upload'); // switch back to see results below
+  renderResults(data);
+}
+
+async function deleteHistoryScan(scanId, btn) {
+  if (!confirm('Delete this scan report?')) return;
+  await fetch(`/report/${scanId}`, { method: 'DELETE' });
+  btn.closest('tr').remove();
+  historyLoaded = false; // force refresh next time
+}
+
+// ── Render Results ────────────────────────────────────────────────────────────
+function renderResults(data) {
+  currentScanId = data.scan_id;
+  allFindings   = (data.findings || []).map((f, i) => ({ ...f, _idx: i }));
+  const s = data.summary;
+
+  // Threshold banner
+  const threshold = parseInt(document.getElementById('threshold')?.value || '5', 10);
+  const banner = document.getElementById('thresholdBanner');
+  if (s.severity_counts.HIGH > threshold) {
+    banner.textContent = `⚠ HIGH severity threshold exceeded: ${s.severity_counts.HIGH} HIGH findings (threshold: ${threshold})`;
+    banner.classList.add('show');
+  } else {
+    banner.classList.remove('show');
+  }
+
+  // Summary cards
+  document.getElementById('summaryGrid').innerHTML = `
+    <div class="summary-card"><div class="label">Total Issues</div><div class="value">${s.total}</div></div>
+    <div class="summary-card high"><div class="label">High</div><div class="value">${s.severity_counts.HIGH}</div></div>
+    <div class="summary-card medium"><div class="label">Medium</div><div class="value">${s.severity_counts.MEDIUM}</div></div>
+    <div class="summary-card low"><div class="label">Low</div><div class="value">${s.severity_counts.LOW}</div></div>
+    <div class="summary-card"><div class="label">Files Affected</div><div class="value">${s.files_affected}</div></div>`;
+
+  // Risk
+  setTimeout(() => {
+    document.getElementById('riskFill').style.width  = s.risk_score + '%';
+    document.getElementById('riskScore').textContent = s.risk_score + ' / 100';
+  }, 100);
+
+  // OWASP
+  const owaspEntries = Object.entries(s.owasp_counts).sort((a, b) => b[1] - a[1]);
+  const maxOwasp = owaspEntries[0]?.[1] || 1;
+  document.getElementById('owaspBars').innerHTML = owaspEntries.map(([cat, count]) => `
+    <div class="owasp-row">
+      <div class="owasp-name">${cat}</div>
+      <div class="owasp-track"><div class="owasp-fill" style="width:${count/maxOwasp*100}%"></div></div>
+      <div class="owasp-count">${count}</div>
+    </div>`).join('');
+
+  // File tree
+  buildFileTree(data.file_tree || buildFileTreeFromFindings(allFindings));
+
+  // Filter bar
+  activeFileFilter = null;
+  document.getElementById('filterBar').innerHTML = `
+    <button class="filter-btn active" onclick="filterFindings('ALL', this)">ALL (${s.total})</button>
+    <button class="filter-btn high"   onclick="filterFindings('HIGH', this)">HIGH (${s.severity_counts.HIGH})</button>
+    <button class="filter-btn medium" onclick="filterFindings('MEDIUM', this)">MEDIUM (${s.severity_counts.MEDIUM})</button>
+    <button class="filter-btn low"    onclick="filterFindings('LOW', this)">LOW (${s.severity_counts.LOW})</button>
+    <div class="export-btns">
+      <a href="/report/${data.scan_id}/download" class="export-btn">⬇ JSON</a>
+      <a href="/report/${data.scan_id}/html" class="export-btn">⬇ HTML</a>
+    </div>`;
+
+  renderFindings(allFindings);
+  document.getElementById('results').classList.add('show');
+  setTimeout(() => document.getElementById('results').scrollIntoView({ behavior: 'smooth' }), 100);
+}
+
+// ── File Tree ─────────────────────────────────────────────────────────────────
+function buildFileTreeFromFindings(findings) {
+  const tree = {};
+  findings.filter(f => !f.suppressed).forEach(f => {
+    const fname = f.file || 'unknown';
+    if (!tree[fname]) tree[fname] = { HIGH: 0, MEDIUM: 0, LOW: 0, INFO: 0, total: 0 };
+    tree[fname][f.severity] = (tree[fname][f.severity] || 0) + 1;
+    tree[fname].total++;
+  });
+  return tree;
+}
+
+function buildFileTree(tree) {
+  const list = document.getElementById('fileTreeList');
+  const entries = Object.entries(tree).sort((a, b) => b[1].total - a[1].total);
+  if (!entries.length) { list.innerHTML = '<div class="file-tree-item" style="cursor:default">No findings</div>'; return; }
+
+  // "All files" item
+  const allItem = document.createElement('div');
+  allItem.className = 'file-tree-item active';
+  allItem.id = 'ftree-ALL';
+  allItem.innerHTML = `<div class="file-tree-name" title="All files">All files</div>`;
+  allItem.onclick = () => filterByFile(null, allItem);
+  list.innerHTML = '';
+  list.appendChild(allItem);
+
+  entries.forEach(([fname, counts]) => {
+    const parts = fname.replace('\\', '/').split('/');
+    const basename = parts[parts.length - 1];
+    const topSev = counts.HIGH > 0 ? 'high' : counts.MEDIUM > 0 ? 'medium' : counts.LOW > 0 ? 'low' : 'info';
+    const item = document.createElement('div');
+    item.className = 'file-tree-item';
+    item.id = `ftree-${btoa(fname)}`;
+    item.innerHTML = `
+      <div class="file-tree-name" title="${escHtml(fname)}">${escHtml(basename)}</div>
+      <span class="file-tree-badge ${topSev}">${counts.total}</span>`;
+    item.onclick = () => filterByFile(fname, item);
+    list.appendChild(item);
+  });
+}
+
+function filterByFile(fname, clickedItem) {
+  activeFileFilter = fname;
+  document.querySelectorAll('.file-tree-item').forEach(i => i.classList.remove('active'));
+  clickedItem.classList.add('active');
+
+  // Re-apply current sev filter too
+  const activeBtn = document.querySelector('.filter-btn.active');
+  const sev = activeBtn ? activeBtn.textContent.split(' ')[0] : 'ALL';
+  applyFilters(sev, fname);
+}
+
+// ── Findings Filter ───────────────────────────────────────────────────────────
+function filterFindings(sev, btn) {
+  document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  applyFilters(sev, activeFileFilter);
+}
+
+function applyFilters(sev, fileFilter) {
+  let filtered = allFindings;
+  if (sev !== 'ALL') filtered = filtered.filter(f => f.severity === sev);
+  if (fileFilter)    filtered = filtered.filter(f => f.file === fileFilter);
+  renderFindings(filtered);
+}
+
+// ── Render Findings ───────────────────────────────────────────────────────────
+function renderFindings(findings) {
+  const container = document.getElementById('findingsList');
+  if (!findings.length) {
+    container.innerHTML = '<div class="empty-state"><div class="icon">✓</div><p>No issues found in this category.</p></div>';
+    return;
+  }
+  container.innerHTML = findings.map((f, i) => {
+    const sev   = f.severity.toLowerCase();
+    const parts = (f.file || '').replace('\\', '/').split('/');
+    const fname = parts[parts.length - 1];
+    const fdir  = parts.slice(0, -1).join('/');
+    const isSuppressed = f.suppressed ? 'suppressed' : '';
+    const suppressLabel = f.suppressed ? '↩ Restore' : '◌ Suppress';
+    return `
+    <div class="finding ${sev} ${isSuppressed}" id="fcard-${f._idx}">
+      <div class="finding-header" onclick="toggleFinding('fcard-${f._idx}')">
+        <span class="sev-badge ${sev}">${f.severity}</span>
+        <span class="tool-tag ${f.tool}">${f.tool}</span>
+        <div class="finding-title">
+          <span class="test-id">${f.test_id}</span>${escHtml(f.description.substring(0, 75))}${f.description.length > 75 ? '…' : ''}
+        </div>
+        <div class="finding-file">${fdir ? fdir + '/' : ''}<span>${fname}</span>${f.line ? ':' + f.line : ''}</div>
+        <span class="chevron">▶</span>
+      </div>
+      <div class="finding-body">
+        <p class="finding-desc">${escHtml(f.description)}</p>
+        <div class="finding-owasp">${f.owasp}</div>
+        ${f.code ? `<div class="code-label">Vulnerable code</div><div class="code-block">${escHtml(f.code)}</div>` : ''}
+        ${f.more_info ? `<p class="more-info">Reference: <a href="${f.more_info}" target="_blank" rel="noopener">${f.more_info}</a></p>` : ''}
+        <div class="finding-meta-row">
+          <span class="finding-conf">tool: ${f.tool} · confidence: ${f.confidence}</span>
+          <button class="suppress-btn" onclick="suppressFinding(${f._idx}, event)">${suppressLabel}</button>
+        </div>
+      </div>
+    </div>`;
+  }).join('');
+}
+
+async function suppressFinding(globalIdx, event) {
+  event.stopPropagation();
+  if (!currentScanId) return;
+  try {
+    const res  = await fetch(`/report/${currentScanId}/suppress`, {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ index: globalIdx })
+    });
+    const data = await res.json();
+    if (data.error) { alert(data.error); return; }
+
+    allFindings[globalIdx].suppressed = data.suppressed;
+
+    
+    const card = document.getElementById(`fcard-${globalIdx}`);
+    if (card) {
+      card.classList.toggle('suppressed', data.suppressed);
+      const btn = card.querySelector('.suppress-btn');
+      if (btn) btn.textContent = data.suppressed ? '↩ Restore' : '◌ Suppress';
+    }
+
+    // Update summary cards + risk
+    const s = data.summary;
+    document.getElementById('summaryGrid').innerHTML = `
+      <div class="summary-card"><div class="label">Total Issues</div><div class="value">${s.total}</div></div>
+      <div class="summary-card high"><div class="label">High</div><div class="value">${s.severity_counts.HIGH}</div></div>
+      <div class="summary-card medium"><div class="label">Medium</div><div class="value">${s.severity_counts.MEDIUM}</div></div>
+      <div class="summary-card low"><div class="label">Low</div><div class="value">${s.severity_counts.LOW}</div></div>
+      <div class="summary-card"><div class="label">Files Affected</div><div class="value">${s.files_affected}</div></div>`;
+    document.getElementById('riskFill').style.width  = s.risk_score + '%';
+    document.getElementById('riskScore').textContent = s.risk_score + ' / 100';
+
+    if (data.file_tree) buildFileTree(data.file_tree);
+  } catch (e) {
+    alert('Failed to toggle suppression.');
+  }
+}
+
+
+function toggleFinding(id) {
+  document.getElementById(id).classList.toggle('open');
+}
+function escHtml(s) {
+  if (!s) return '';
+  return String(s).replace(/&/g,'&amp;').replace(/</g,'&lt;').replace(/>/g,'&gt;');
+}
+</script>
+</body>
+</html>
