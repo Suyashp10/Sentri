@@ -35,7 +35,6 @@
   --shadow: rgba(0,0,0,0.12);
 }
 
-/* ── Reset & Base ─────────────────────────────────────────────────────────── */
 *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
 body {
   background: var(--bg); color: var(--text);
@@ -52,7 +51,6 @@ body::before {
 }
 .container { max-width: 1140px; margin: 0 auto; padding: 0 24px; position: relative; z-index: 1; }
 
-/* ── Header ───────────────────────────────────────────────────────────────── */
 header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .header-inner { display: flex; align-items: center; gap: 14px; flex-wrap: wrap; }
 .logo { display: flex; align-items: center; gap: 12px; }
@@ -91,7 +89,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 }
 .theme-toggle:hover { border-color: var(--accent); color: var(--accent); }
 
-/* ── Tab Nav ──────────────────────────────────────────────────────────────── */
 .tab-nav { display: flex; gap: 0; margin: 28px 0 0; border-bottom: 1px solid var(--border); }
 .tab-btn {
   font-family: var(--mono); font-size: 12px; font-weight: 500;
@@ -103,11 +100,9 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .tab-btn:hover { color: var(--text); }
 .tab-btn.active { color: var(--accent); border-bottom-color: var(--accent); }
 
-/* ── Tab Panes ────────────────────────────────────────────────────────────── */
 .tab-pane { display: none; }
 .tab-pane.active { display: block; }
 
-/* ── Upload Section ───────────────────────────────────────────────────────── */
 .upload-section { padding: 48px 0 32px; }
 .upload-headline { font-size: 36px; font-weight: 300; color: var(--text); line-height: 1.2; margin-bottom: 10px; letter-spacing: -1px; }
 .upload-headline em { font-style: normal; color: var(--accent); font-weight: 600; }
@@ -144,7 +139,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 }
 .threshold-wrap input:focus { border-color: var(--accent); }
 
-/* ── URL Section ──────────────────────────────────────────────────────────── */
 .url-section { padding: 48px 0 32px; }
 .url-input-wrap { display: flex; gap: 10px; margin-bottom: 14px; }
 .url-input {
@@ -158,7 +152,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .url-note { font-size: 12px; color: var(--muted); font-family: var(--mono); line-height: 1.6; }
 .url-note span { color: var(--accent); }
 
-/* ── History Section ──────────────────────────────────────────────────────── */
 .history-section { padding: 32px 0 40px; }
 .history-empty { text-align: center; padding: 60px; color: var(--muted); font-family: var(--mono); font-size: 13px; }
 .history-table { width: 100%; border-collapse: collapse; }
@@ -194,7 +187,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
   display: inline-block;
 }
 
-/* ── Scanner Progress ─────────────────────────────────────────────────────── */
 .scanner-status {
   display: none; background: var(--bg2); border: 1px solid var(--border);
   border-radius: 12px; padding: 28px 32px; margin-top: 20px; font-family: var(--mono);
@@ -206,7 +198,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .progress-bar-wrap { height: 2px; background: var(--border); border-radius: 2px; margin-top: 14px; overflow: hidden; }
 .progress-bar { height: 100%; background: var(--accent); border-radius: 2px; transition: width .4s ease; width: 0%; }
 
-/* ── Threshold Banner ─────────────────────────────────────────────────────── */
 .threshold-banner {
   display: none; background: rgba(255,77,106,.08); border: 1px solid rgba(255,77,106,.3);
   border-radius: 8px; padding: 12px 18px; margin-bottom: 20px;
@@ -214,11 +205,9 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 }
 .threshold-banner.show { display: block; }
 
-/* ── Results Section ──────────────────────────────────────────────────────── */
 #results { display: none; padding-bottom: 80px; }
 #results.show { display: block; }
 
-/* Summary cards */
 .summary-grid { display: grid; grid-template-columns: repeat(5, 1fr); gap: 12px; margin-bottom: 24px; }
 .summary-card { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 16px; }
 .summary-card .label { font-size: 11px; color: var(--muted); font-family: var(--mono); text-transform: uppercase; letter-spacing: .05em; margin-bottom: 8px; }
@@ -227,14 +216,12 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .summary-card.medium .value { color: var(--medium); }
 .summary-card.low .value { color: var(--low); }
 
-/* Risk bar */
 .risk-section { background: var(--bg2); border: 1px solid var(--border); border-radius: 10px; padding: 18px 22px; margin-bottom: 24px; }
 .risk-label { font-size: 11px; color: var(--muted); font-family: var(--mono); margin-bottom: 10px; text-transform: uppercase; letter-spacing: .05em; }
 .risk-track { height: 6px; background: var(--border); border-radius: 3px; overflow: hidden; }
 .risk-fill { height: 100%; border-radius: 3px; transition: width 1s ease; background: linear-gradient(90deg, #4db8ff, #ffaa00, #ff4d6a); }
 .risk-meta { display: flex; justify-content: space-between; margin-top: 8px; font-size: 12px; font-family: var(--mono); color: var(--muted); }
 
-/* OWASP breakdown */
 .owasp-section { margin-bottom: 28px; }
 .section-title { font-family: var(--mono); font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: .1em; margin-bottom: 12px; }
 .owasp-bars { display: flex; flex-direction: column; gap: 7px; }
@@ -244,7 +231,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .owasp-fill { height: 100%; background: var(--accent); border-radius: 2px; transition: width .8s ease; }
 .owasp-count { font-family: var(--mono); font-size: 11px; color: var(--muted); width: 24px; text-align: right; }
 
-/* Results layout: file tree + findings */
 .results-layout { display: flex; gap: 20px; align-items: flex-start; }
 .file-tree-panel {
   width: 230px; flex-shrink: 0;
@@ -270,7 +256,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 
 .findings-area { flex: 1; min-width: 0; }
 
-/* Filter bar */
 .filters { display: flex; gap: 6px; margin-bottom: 16px; flex-wrap: wrap; align-items: center; }
 .filter-btn {
   font-family: var(--mono); font-size: 11px; font-weight: 500;
@@ -291,7 +276,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 }
 .export-btn:hover { border-color: var(--accent); color: var(--accent); }
 
-/* Findings list */
 .findings-list { display: flex; flex-direction: column; gap: 6px; }
 .finding {
   background: var(--bg2); border: 1px solid var(--border);
@@ -353,11 +337,9 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 .suppress-btn:hover { border-color: var(--medium); color: var(--medium); }
 .finding.suppressed .suppress-btn { color: var(--accent); border-color: rgba(0,212,170,.4); }
 
-/* Empty state */
 .empty-state { text-align: center; padding: 52px 20px; color: var(--muted); }
 .empty-state .icon { font-size: 36px; margin-bottom: 10px; opacity: .4; }
 
-/* Responsive */
 @media (max-width: 900px) {
   .results-layout { flex-direction: column; }
   .file-tree-panel { width: 100%; position: static; }
@@ -376,7 +358,7 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 <body>
 <div class="container">
 
-  <!-- ── Header ── -->
+  <!-- Header -->
   <header>
     <div class="header-inner">
       <div class="logo">
@@ -406,14 +388,14 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
     </div>
   </header>
 
-  <!-- ── Tab Nav ── -->
+  <!-- Tab Nav -->
   <nav class="tab-nav">
     <button class="tab-btn active" id="tab-btn-upload" onclick="switchTab('upload')">⬆ Upload File</button>
     <button class="tab-btn" id="tab-btn-url" onclick="switchTab('url')">⛓ Scan URL</button>
     <button class="tab-btn" id="tab-btn-history" onclick="switchTab('history')">🕓 History</button>
   </nav>
 
-  <!-- ── Tab: Upload ── -->
+  <!-- Tab: Upload -->
   <div id="tab-upload" class="tab-pane active">
     <section class="upload-section">
       <h1 class="upload-headline">Find vulnerabilities<br>before attackers <em>do.</em></h1>
@@ -444,7 +426,7 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
     </section>
   </div>
 
-  <!-- ── Tab: Scan URL ── -->
+  <!-- Tab: Scan URL -->
   <div id="tab-url" class="tab-pane">
     <section class="url-section">
       <h1 class="upload-headline">Scan from <em>GitHub</em> or GitLab</h1>
@@ -471,14 +453,14 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
     </section>
   </div>
 
-  <!-- ── Tab: History ── -->
+  <!-- Tab: History -->
   <div id="tab-history" class="tab-pane">
     <section class="history-section">
       <div id="historyContainer"><div class="history-empty">Loading history…</div></div>
     </section>
   </div>
 
-  <!-- ── Results (shared, always below tabs) ── -->
+  <!-- Results (shared, always below tabs) -->
   <section id="results">
     <div class="threshold-banner" id="thresholdBanner"></div>
     <div class="summary-grid" id="summaryGrid"></div>
@@ -510,7 +492,6 @@ header { padding: 22px 0 20px; border-bottom: 1px solid var(--border); }
 </div>
 
 <script>
-// ── State ─────────────────────────────────────────────────────────────────────
 let currentFile = null;
 let currentScanId = null;
 let allFindings = [];
@@ -518,13 +499,10 @@ let activeFileFilter = null;
 let historyLoaded = false;
 let toolsAvailable = {};
 
-// ── Init ──────────────────────────────────────────────────────────────────────
 (function init() {
-  // Theme
   const saved = localStorage.getItem('sentri-theme') || 'dark';
   setTheme(saved);
 
-  // Tool status
   fetch('/tools/status')
     .then(r => r.json())
     .then(data => {
@@ -549,7 +527,6 @@ function updateGitNote(gitOk) {
   }
 }
 
-// ── Theme ─────────────────────────────────────────────────────────────────────
 function toggleTheme() {
   const current = document.documentElement.getAttribute('data-theme');
   setTheme(current === 'dark' ? 'light' : 'dark');
@@ -560,7 +537,6 @@ function setTheme(t) {
   localStorage.setItem('sentri-theme', t);
 }
 
-// ── Tabs ──────────────────────────────────────────────────────────────────────
 function switchTab(name) {
   document.querySelectorAll('.tab-pane').forEach(p => p.classList.remove('active'));
   document.querySelectorAll('.tab-btn').forEach(b => b.classList.remove('active'));
@@ -569,7 +545,6 @@ function switchTab(name) {
   if (name === 'history' && !historyLoaded) loadHistory();
 }
 
-// ── File Upload ───────────────────────────────────────────────────────────────
 const fileInput = document.getElementById('fileInput');
 const dropzone  = document.getElementById('dropzone');
 const scanBtn   = document.getElementById('scanBtn');
@@ -590,14 +565,12 @@ function selectFile(f) {
   scanBtn.disabled = false;
 }
 
-// ── URL Input ─────────────────────────────────────────────────────────────────
 function onUrlInput() {
   const val = document.getElementById('repoUrlInput').value.trim();
   const ok  = /^https:\/\/(github\.com|gitlab\.com)\/[\w\-\.]+\/[\w\-\.]+/.test(val);
   document.getElementById('urlScanBtn').disabled = !ok;
 }
 
-// ── Progress animation ────────────────────────────────────────────────────────
 function animateProgress(statusId, barId, lineIds) {
   const status = document.getElementById(statusId);
   const bar    = document.getElementById(barId);
@@ -621,7 +594,6 @@ function finishProgress({ tick, bar, status }) {
   setTimeout(() => status.classList.remove('active'), 400);
 }
 
-// ── Scan: File Upload ─────────────────────────────────────────────────────────
 async function startFileScan() {
   if (!currentFile) return;
   scanBtn.disabled = true;
@@ -646,7 +618,6 @@ async function startFileScan() {
   }
 }
 
-// ── Scan: URL ─────────────────────────────────────────────────────────────────
 async function startUrlScan() {
   const url = document.getElementById('repoUrlInput').value.trim();
   if (!url) return;
@@ -675,7 +646,6 @@ async function startUrlScan() {
   }
 }
 
-// ── History ───────────────────────────────────────────────────────────────────
 async function loadHistory() {
   historyLoaded = true;
   const container = document.getElementById('historyContainer');
@@ -728,7 +698,7 @@ async function loadHistory() {
 async function viewHistoryScan(scanId) {
   const data = await fetch(`/report/${scanId}`).then(r => r.json());
   if (data.error) { alert(data.error); return; }
-  switchTab('upload'); // switch back to see results below
+  switchTab('upload'); 
   renderResults(data);
 }
 
@@ -736,16 +706,14 @@ async function deleteHistoryScan(scanId, btn) {
   if (!confirm('Delete this scan report?')) return;
   await fetch(`/report/${scanId}`, { method: 'DELETE' });
   btn.closest('tr').remove();
-  historyLoaded = false; // force refresh next time
+  historyLoaded = false; 
 }
 
-// ── Render Results ────────────────────────────────────────────────────────────
 function renderResults(data) {
   currentScanId = data.scan_id;
   allFindings   = (data.findings || []).map((f, i) => ({ ...f, _idx: i }));
   const s = data.summary;
 
-  // Threshold banner
   const threshold = parseInt(document.getElementById('threshold')?.value || '5', 10);
   const banner = document.getElementById('thresholdBanner');
   if (s.severity_counts.HIGH > threshold) {
@@ -755,7 +723,6 @@ function renderResults(data) {
     banner.classList.remove('show');
   }
 
-  // Summary cards
   document.getElementById('summaryGrid').innerHTML = `
     <div class="summary-card"><div class="label">Total Issues</div><div class="value">${s.total}</div></div>
     <div class="summary-card high"><div class="label">High</div><div class="value">${s.severity_counts.HIGH}</div></div>
@@ -763,13 +730,11 @@ function renderResults(data) {
     <div class="summary-card low"><div class="label">Low</div><div class="value">${s.severity_counts.LOW}</div></div>
     <div class="summary-card"><div class="label">Files Affected</div><div class="value">${s.files_affected}</div></div>`;
 
-  // Risk
   setTimeout(() => {
     document.getElementById('riskFill').style.width  = s.risk_score + '%';
     document.getElementById('riskScore').textContent = s.risk_score + ' / 100';
   }, 100);
 
-  // OWASP
   const owaspEntries = Object.entries(s.owasp_counts).sort((a, b) => b[1] - a[1]);
   const maxOwasp = owaspEntries[0]?.[1] || 1;
   document.getElementById('owaspBars').innerHTML = owaspEntries.map(([cat, count]) => `
@@ -779,10 +744,8 @@ function renderResults(data) {
       <div class="owasp-count">${count}</div>
     </div>`).join('');
 
-  // File tree
   buildFileTree(data.file_tree || buildFileTreeFromFindings(allFindings));
 
-  // Filter bar
   activeFileFilter = null;
   document.getElementById('filterBar').innerHTML = `
     <button class="filter-btn active" onclick="filterFindings('ALL', this)">ALL (${s.total})</button>
@@ -792,6 +755,7 @@ function renderResults(data) {
     <div class="export-btns">
       <a href="/report/${data.scan_id}/download" class="export-btn">⬇ JSON</a>
       <a href="/report/${data.scan_id}/html" class="export-btn">⬇ HTML</a>
+      <a href="/report/${data.scan_id}/pdf" class="export-btn">⬇ PDF</a>
     </div>`;
 
   renderFindings(allFindings);
@@ -799,7 +763,6 @@ function renderResults(data) {
   setTimeout(() => document.getElementById('results').scrollIntoView({ behavior: 'smooth' }), 100);
 }
 
-// ── File Tree ─────────────────────────────────────────────────────────────────
 function buildFileTreeFromFindings(findings) {
   const tree = {};
   findings.filter(f => !f.suppressed).forEach(f => {
@@ -816,7 +779,6 @@ function buildFileTree(tree) {
   const entries = Object.entries(tree).sort((a, b) => b[1].total - a[1].total);
   if (!entries.length) { list.innerHTML = '<div class="file-tree-item" style="cursor:default">No findings</div>'; return; }
 
-  // "All files" item
   const allItem = document.createElement('div');
   allItem.className = 'file-tree-item active';
   allItem.id = 'ftree-ALL';
@@ -845,13 +807,11 @@ function filterByFile(fname, clickedItem) {
   document.querySelectorAll('.file-tree-item').forEach(i => i.classList.remove('active'));
   clickedItem.classList.add('active');
 
-  // Re-apply current sev filter too
   const activeBtn = document.querySelector('.filter-btn.active');
   const sev = activeBtn ? activeBtn.textContent.split(' ')[0] : 'ALL';
   applyFilters(sev, fname);
 }
 
-// ── Findings Filter ───────────────────────────────────────────────────────────
 function filterFindings(sev, btn) {
   document.querySelectorAll('.filter-btn').forEach(b => b.classList.remove('active'));
   btn.classList.add('active');
@@ -865,7 +825,6 @@ function applyFilters(sev, fileFilter) {
   renderFindings(filtered);
 }
 
-// ── Render Findings ───────────────────────────────────────────────────────────
 function renderFindings(findings) {
   const container = document.getElementById('findingsList');
   if (!findings.length) {
@@ -926,7 +885,6 @@ async function suppressFinding(globalIdx, event) {
       if (btn) btn.textContent = data.suppressed ? '↩ Restore' : '◌ Suppress';
     }
 
-    // Update summary cards + risk
     const s = data.summary;
     document.getElementById('summaryGrid').innerHTML = `
       <div class="summary-card"><div class="label">Total Issues</div><div class="value">${s.total}</div></div>

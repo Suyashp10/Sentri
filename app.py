@@ -9,10 +9,20 @@ import re
 import html
 import urllib.request
 import urllib.error
+from io import BytesIO
 from pathlib import Path
 from datetime import datetime
 from flask import Flask, request, jsonify, render_template, send_file, Response
 from werkzeug.utils import secure_filename
+from reportlab.lib.pagesizes import A4
+from reportlab.lib.styles import ParagraphStyle
+from reportlab.lib.units import cm
+from reportlab.lib import colors
+from reportlab.platypus import (
+    SimpleDocTemplate, Paragraph, Spacer, Table, TableStyle,
+    HRFlowable, KeepTogether
+)
+from reportlab.lib.enums import TA_CENTER
 
 app = Flask(__name__)
 app.config['MAX_CONTENT_LENGTH'] = 100 * 1024 * 1024  
@@ -312,7 +322,6 @@ def scan_dependencies(target_path):
     return findings
 
 def build_file_tree(findings):
-    """Group active findings by file with per-severity counts."""
     tree = {}
     for f in findings:
         if f.get('suppressed'):
@@ -461,8 +470,158 @@ pre.code{{background:#070a0f;border:1px solid #1e2530;border-radius:4px;padding:
 
 # Core scan logic
 
+# PDF report generator
+
+_PDF_BRAND  = colors.HexColor('#00d4aa')
+_PDF_HIGH   = colors.HexColor('#ff4d6a')
+_PDF_MEDIUM = colors.HexColor('#ffaa00')
+_PDF_LOW    = colors.HexColor('#4db8ff')
+_PDF_INFO   = colors.HexColor('#7c8fa0')
+_PDF_SEV    = {'HIGH': _PDF_HIGH, 'MEDIUM': _PDF_MEDIUM, 'LOW': _PDF_LOW, 'INFO': _PDF_INFO}
+
+def generate_pdf_report(report):
+    buffer = BytesIO()
+    s         = report['summary']
+    findings  = report['findings']
+    scan_id   = report['scan_id']
+    filename  = report['filename']
+    timestamp = report.get('timestamp', '')[:19].replace('T', ' ')
+
+    doc = SimpleDocTemplate(
+        buffer, pagesize=A4,
+        leftMargin=2*cm, rightMargin=2*cm,
+        topMargin=2*cm, bottomMargin=2*cm
+    )
+
+    def ps(name, **kw):
+        return ParagraphStyle(name, **kw)
+
+    st_logo  = ps('logo',  fontSize=22, fontName='Helvetica-Bold', textColor=_PDF_BRAND, spaceAfter=2)
+    st_title = ps('title', fontSize=14, fontName='Helvetica-Bold', textColor=colors.HexColor('#111'), spaceAfter=2)
+    st_sub   = ps('sub',   fontSize=9,  fontName='Helvetica',      textColor=colors.HexColor('#666'), spaceAfter=0)
+    st_h2    = ps('h2',    fontSize=11, fontName='Helvetica-Bold', textColor=colors.HexColor('#111'), spaceBefore=14, spaceAfter=6)
+    st_body  = ps('body',  fontSize=9,  fontName='Helvetica',      textColor=colors.HexColor('#333'), leading=13, spaceAfter=4)
+    st_code  = ps('code',  fontSize=8,  fontName='Courier',        textColor=colors.HexColor('#555'),
+                  backColor=colors.HexColor('#f4f4f4'), leading=11, spaceAfter=4, leftIndent=6, borderPad=3)
+    st_owasp = ps('owasp', fontSize=8,  fontName='Helvetica',      textColor=_PDF_BRAND, spaceAfter=2)
+    st_meta  = ps('meta',  fontSize=8,  fontName='Helvetica',      textColor=colors.HexColor('#999'), spaceAfter=0)
+    st_ref   = ps('ref',   fontSize=8,  fontName='Helvetica',      textColor=colors.blue, spaceAfter=2)
+    st_foot  = ps('foot',  fontSize=8,  fontName='Helvetica',      textColor=colors.HexColor('#aaa'), alignment=TA_CENTER)
+
+    active_findings  = [f for f in findings if not f.get('suppressed')]
+    suppressed_count = len(findings) - len(active_findings)
+    hr = HRFlowable(width='100%', thickness=0.5, color=colors.HexColor('#ddd'))
+
+    elems = []
+
+    # Header
+    elems.append(Paragraph('SENTRI', st_logo))
+    elems.append(Paragraph(f'Security Scan Report — {filename}', st_title))
+    elems.append(Paragraph(f'Scan ID: {scan_id}   ·   {timestamp}', st_sub))
+    elems.append(Spacer(1, 10))
+    elems.append(hr)
+    elems.append(Spacer(1, 10))
+
+    # Summary table
+    sum_data = [
+        ['Total Issues', 'High', 'Medium', 'Low', 'Files Affected', 'Risk Score'],
+        [
+            str(s['total']),
+            str(s['severity_counts']['HIGH']),
+            str(s['severity_counts']['MEDIUM']),
+            str(s['severity_counts']['LOW']),
+            str(s['files_affected']),
+            f"{s['risk_score']}/100",
+        ]
+    ]
+    sum_tbl = Table(sum_data, colWidths=[2.7*cm] * 6)
+    sum_tbl.setStyle(TableStyle([
+        ('BACKGROUND',    (0, 0), (-1, 0), colors.HexColor('#f0f0f0')),
+        ('FONTNAME',      (0, 0), (-1, 0), 'Helvetica-Bold'),
+        ('FONTSIZE',      (0, 0), (-1, 0), 8),
+        ('FONTNAME',      (0, 1), (-1, 1), 'Helvetica-Bold'),
+        ('FONTSIZE',      (0, 1), (-1, 1), 16),
+        ('TEXTCOLOR',     (1, 1), (1, 1), _PDF_HIGH),
+        ('TEXTCOLOR',     (2, 1), (2, 1), _PDF_MEDIUM),
+        ('TEXTCOLOR',     (3, 1), (3, 1), _PDF_LOW),
+        ('TEXTCOLOR',     (5, 1), (5, 1), _PDF_BRAND),
+        ('ALIGN',         (0, 0), (-1, -1), 'CENTER'),
+        ('VALIGN',        (0, 0), (-1, -1), 'MIDDLE'),
+        ('BOX',           (0, 0), (-1, -1), 0.5, colors.HexColor('#ddd')),
+        ('INNERGRID',     (0, 0), (-1, -1), 0.5, colors.HexColor('#ddd')),
+        ('TOPPADDING',    (0, 0), (-1, -1), 6),
+        ('BOTTOMPADDING', (0, 0), (-1, -1), 6),
+    ]))
+    elems.append(sum_tbl)
+    elems.append(Spacer(1, 14))
+    elems.append(Paragraph(
+        f'Findings — {len(active_findings)} active · {suppressed_count} suppressed', st_h2
+    ))
+
+    # Findings
+    for f in findings:
+        if f.get('suppressed'):
+            continue
+        sev       = f.get('severity', 'INFO')
+        sev_color = _PDF_SEV.get(sev, _PDF_INFO)
+        title     = (f.get('title') or f.get('description', ''))[:110]
+        file_loc  = f"{f.get('file', '')}:{f.get('line', 0)}"
+        desc      = f.get('description', '')
+        owasp     = f.get('owasp', '')
+        code      = f.get('code', '')
+        more_info = f.get('more_info', '')
+        conf      = f.get('confidence', '')
+        tool      = f.get('tool', '')
+        test_id   = f.get('test_id', '')
+
+        hdr_data = [[
+            Paragraph(f'<b>{sev}</b>',
+                ps('shdr', fontSize=8, fontName='Helvetica-Bold', textColor=sev_color)),
+            Paragraph(f'<font color="#888">{test_id}</font>',
+                ps('tid2', fontSize=8, fontName='Helvetica')),
+            Paragraph(title,
+                ps('ftitle', fontSize=9, fontName='Helvetica-Bold')),
+            Paragraph(f'<font color="#0099ff">{file_loc}</font>',
+                ps('floc', fontSize=8, fontName='Helvetica', alignment=2)),
+        ]]
+        hdr_tbl = Table(hdr_data, colWidths=[1.2*cm, 2.2*cm, 9.5*cm, 3.5*cm])
+        hdr_tbl.setStyle(TableStyle([
+            ('BACKGROUND',    (0, 0), (-1, -1), colors.HexColor('#f8f8f8')),
+            ('LINEBELOW',     (0, 0), (-1, -1), 2,   sev_color),
+            ('VALIGN',        (0, 0), (-1, -1), 'MIDDLE'),
+            ('TOPPADDING',    (0, 0), (-1, -1), 5),
+            ('BOTTOMPADDING', (0, 0), (-1, -1), 5),
+            ('LEFTPADDING',   (0, 0), (-1, -1), 6),
+        ]))
+
+        parts = [hdr_tbl]
+        if desc:
+            parts.append(Paragraph(desc, st_body))
+        if owasp:
+            parts.append(Paragraph(f'⬡  {owasp}', st_owasp))
+        if code:
+            safe = code[:400].replace('&', '&amp;').replace('<', '&lt;').replace('>', '&gt;')
+            parts.append(Paragraph(safe, st_code))
+        if more_info:
+            sl = more_info.replace('&', '&amp;')
+            parts.append(Paragraph(f'<link href="{sl}">{sl}</link>', st_ref))
+        parts.append(Paragraph(f'Confidence: {conf}   |   Tool: {tool}', st_meta))
+        parts.append(Spacer(1, 8))
+        elems.append(KeepTogether(parts))
+
+    # Footer
+    elems.append(Spacer(1, 6))
+    elems.append(hr)
+    elems.append(Spacer(1, 6))
+    elems.append(Paragraph(
+        'Generated by Sentri v1.0 — Multi-Engine Security Code Analyzer', st_foot
+    ))
+
+    doc.build(elems)
+    buffer.seek(0)
+    return buffer
+
 def _execute_scan(target_path, filename, source):
-    """Run all scanners and persist the report. Returns the report dict."""
     scan_id = str(uuid.uuid4())[:8]
     findings = []
     findings += run_bandit(target_path)
@@ -552,9 +711,24 @@ def download_html_report(scan_id):
                  f'attachment; filename=sentri-report-{scan_id}.html'}
     )
 
+@app.route('/report/<scan_id>/pdf')
+def download_pdf_report(scan_id):
+    if not re.match(r'^[a-f0-9]{8}$', scan_id):
+        return jsonify({'error': 'Invalid scan ID'}), 400
+    report_path = Path(app.config['REPORTS_FOLDER']) / f'{scan_id}.json'
+    if not report_path.exists():
+        return jsonify({'error': 'Report not found'}), 404
+    report = json.loads(report_path.read_text())
+    pdf_buffer = generate_pdf_report(report)
+    return Response(
+        pdf_buffer.read(),
+        mimetype='application/pdf',
+        headers={'Content-Disposition':
+                 f'attachment; filename=sentri-report-{scan_id}.pdf'}
+    )
+
 @app.route('/report/<scan_id>/suppress', methods=['POST'])
 def suppress_finding(scan_id):
-    """Toggle suppressed flag on a finding by its index."""
     if not re.match(r'^[a-f0-9]{8}$', scan_id):
         return jsonify({'error': 'Invalid scan ID'}), 400
     report_path = Path(app.config['REPORTS_FOLDER']) / f'{scan_id}.json'

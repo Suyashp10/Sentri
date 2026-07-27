@@ -34,12 +34,12 @@
 ### Install
 
 ```bash
-git clone https://github.com/Suyashp10/sentri
-cd sentri
+git clone https://github.com/Suyashp10/Sentri
+cd Sentri
 python -m venv venv
-# Windows:
+# Windows
 venv\Scripts\activate
-# macOS / Linux:
+# macOS / Linux
 source venv/bin/activate
 
 pip install -r requirements.txt
@@ -126,11 +126,5 @@ Open [http://localhost:5000](http://localhost:5000)
 
 
 
-## Roadmap
 
-- [ ] GitHub Actions CI integration example
-- [ ] PDF report export
-- [ ] SARIF output format
-- [ ] Private repo scanning via personal access token
-- [ ] Trend charts across scan history
 

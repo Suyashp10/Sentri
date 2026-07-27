@@ -12,7 +12,8 @@ env/
 
 # Sentri runtime data
 uploads/
-reports/
+reports/*
+!reports/.gitkeep
 
 # Test data
 test_samples/
